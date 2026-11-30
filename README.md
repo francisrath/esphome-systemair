@@ -157,6 +157,39 @@ Fan mode Off is only offered when manual fan stop is allowed in the unit's setti
 shows the manual fan level, which is what the unit runs at in Manual mode. Modes started by the unit's inputs (cooker
 hood, vacuum cleaner, digital inputs, pressure guard) show no preset.
 
+## CO2 and other sensors in Home Assistant
+
+The unit can't take a sensor value over Modbus: its CO2 and humidity demand control only read sensors wired to the unit itself. For CO2, either wire a 0–10 V CO2 transmitter to one of the unit's analog inputs and set it up in the service menu, or let Home Assistant act on a CO2 sensor it already has, for example by raising the fan level:
+
+```yaml
+automation:
+  - alias: "Ventilation: more air on high CO2"
+    trigger:
+      - platform: numeric_state
+        entity_id: sensor.living_room_co2
+        above: 1000
+    action:
+      - action: climate.set_fan_mode
+        target:
+          entity_id: climate.ventilation
+        data:
+          fan_mode: high
+  - alias: "Ventilation: back to normal when CO2 drops"
+    trigger:
+      - platform: numeric_state
+        entity_id: sensor.living_room_co2
+        below: 800
+        for: "00:10:00"
+    action:
+      - action: climate.set_fan_mode
+        target:
+          entity_id: climate.ventilation
+        data:
+          fan_mode: medium
+```
+
+The gap between 1000 and 800 ppm, and the 10 minutes, keep it from switching back and forth. Changing the fan mode also puts the unit in Manual. To leave the unit in its own mode instead, use a timed mode such as Crowded or Refresh (`climate.set_preset_mode`), which ends by itself.
+
 ## Keys
 
 Register numbers are protocol addresses: Systemair's *SAVE Modbus variable list* number minus 1.
