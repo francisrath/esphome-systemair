@@ -1,0 +1,253 @@
+# Every entity key, to compile-check the whole register table.
+esphome:
+  name: systemair-test
+
+esp32:
+  board: esp32-s3-devkitc-1
+  framework:
+    type: esp-idf
+
+logger:
+
+external_components:
+  - source:
+      type: local
+      path: ../../../components
+
+uart:
+  id: uart_bus
+  tx_pin: GPIO17
+  rx_pin: GPIO18
+  baud_rate: 115200
+
+systemair:
+  id: unit
+  uart_id: uart_bus
+  flow_control_pin: GPIO21
+  auto_configure: true
+
+climate:
+  - platform: systemair
+    current_temperature: extract
+
+text_sensor:
+  - platform: systemair
+    model:
+    modbus_status:
+
+sensor:
+  - platform: systemair
+    outdoor_air_temperature:
+    supply_air_temperature:
+    room_air_temperature:
+    extract_air_temperature:
+    frost_protection_temperature:
+    overheat_temperature:
+    extra_controller_temperature:
+    efficiency_temperature:
+    supply_air_temperature_setpoint:
+    humidity:
+    co2:
+    highest_humidity:
+    highest_co2:
+    supply_fan_speed:
+    extract_fan_speed:
+    supply_fan_output:
+    extract_fan_output:
+    outdoor_compensation:
+    heater_output:
+    heat_exchanger_output:
+    heater_demand:
+    heat_exchanger_demand:
+    triac_output:
+    filter_remaining:
+    user_mode_remaining:
+
+binary_sensor:
+  - platform: systemair
+    fans_running:
+    alarm_a:
+    alarm_b:
+    alarm_c:
+    supply_fan_control_alarm:
+    extract_fan_control_alarm:
+    frost_protection_alarm:
+    defrosting_alarm:
+    supply_fan_rpm_alarm:
+    extract_fan_rpm_alarm:
+    frost_protection_sensor_alarm:
+    outdoor_air_sensor_alarm:
+    supply_air_sensor_alarm:
+    room_air_sensor_alarm:
+    extract_air_sensor_alarm:
+    extra_controller_sensor_alarm:
+    efficiency_sensor_alarm:
+    overheat_sensor_alarm:
+    emergency_thermostat_alarm:
+    rotation_guard_alarm:
+    bypass_damper_alarm:
+    secondary_air_alarm:
+    filter_alarm:
+    extra_controller_alarm:
+    external_stop_alarm:
+    humidity_alarm:
+    co2_alarm:
+    low_supply_air_temperature_alarm:
+    bypass_feedback_alarm:
+    manual_override_alarm:
+    humidity_sensor_alarm:
+    extract_air_sensor_internal_alarm:
+    manual_fan_stop_alarm:
+    overheat_temperature_alarm:
+    fire_alarm:
+    filter_warning:
+
+select:
+  - platform: systemair
+    user_mode:
+    fan_level:
+    crowded_supply_fan_level:
+    crowded_extract_fan_level:
+    refresh_supply_fan_level:
+    refresh_extract_fan_level:
+    fireplace_supply_fan_level:
+    fireplace_extract_fan_level:
+    away_supply_fan_level:
+    away_extract_fan_level:
+    holiday_supply_fan_level:
+    holiday_extract_fan_level:
+    cooker_hood_supply_fan_level:
+    cooker_hood_extract_fan_level:
+    vacuum_cleaner_supply_fan_level:
+    vacuum_cleaner_extract_fan_level:
+    digital_input_1_supply_fan_level:
+    digital_input_1_extract_fan_level:
+    digital_input_2_supply_fan_level:
+    digital_input_2_extract_fan_level:
+    digital_input_3_supply_fan_level:
+    digital_input_3_extract_fan_level:
+    pressure_guard_supply_fan_level:
+    pressure_guard_extract_fan_level:
+    free_cooling_supply_fan_level:
+    free_cooling_extract_fan_level:
+    scheduled_fan_level:
+    unscheduled_fan_level:
+    good_air_quality_fan_level:
+    improving_air_quality_fan_level:
+    temperature_control_mode:
+    airflow_regulation_type:
+    outdoor_compensation_type:
+    heater_type:
+    bypass_location:
+    heat_exchanger_type:
+    cooler_type:
+    extra_controller_mode:
+    preheater_setting:
+    heater_actuator:
+    heat_exchanger_actuator:
+    cooler_actuator:
+    extra_controller_actuator:
+    change_over_actuator:
+    free_cooling_start_hour:
+    free_cooling_end_hour:
+    modbus_baud_rate:
+    modbus_parity:
+
+number:
+  - platform: systemair
+    temperature_setpoint:
+    filter_period:
+    holiday_duration:
+    away_duration:
+    fireplace_duration:
+    refresh_duration:
+    crowded_duration:
+    holiday_input_off_delay:
+    away_input_off_delay:
+    fireplace_input_off_delay:
+    refresh_input_off_delay:
+    crowded_input_off_delay:
+    digital_input_1_off_delay:
+    digital_input_2_off_delay:
+    digital_input_3_off_delay:
+    crowded_temperature_offset:
+    eco_heater_offset:
+    scheduled_temperature_offset:
+    unscheduled_temperature_offset:
+    humidity_demand_p_band:
+    humidity_demand_i_time:
+    humidity_demand_setpoint_summer:
+    humidity_demand_setpoint_winter:
+    co2_demand_p_band:
+    co2_demand_i_time:
+    co2_demand_setpoint:
+    fan_regulation_p_band:
+    fan_regulation_i_time:
+    winter_compensation_max:
+    winter_compensation_max_temperature:
+    winter_compensation_start_temperature:
+    summer_compensation_start_temperature:
+    summer_compensation_max_temperature:
+    summer_compensation_max:
+    cascade_p_band:
+    cascade_i_time:
+    cascade_min_supply_setpoint:
+    cascade_max_supply_setpoint:
+    temperature_control_p_band:
+    temperature_control_i_time:
+    heater_output_at_0:
+    heater_output_at_100:
+    heater_pump_start_temperature:
+    heater_pump_stop_delay:
+    heat_exchanger_output_at_0:
+    heat_exchanger_output_at_100:
+    humidity_transfer_p_band:
+    humidity_transfer_i_time:
+    humidity_transfer_setpoint:
+    cooler_output_at_0:
+    cooler_output_at_100:
+    cooling_limit:
+    cooler_outdoor_interlock:
+    cooler_pump_stop_delay:
+    extra_controller_p_band:
+    extra_controller_i_time:
+    extra_controller_setpoint:
+    extra_controller_pump_start_temperature:
+    extra_controller_pump_stop_delay:
+    geo_preheater_setpoint:
+    geo_preheater_activation_temperature:
+    geo_precooler_setpoint:
+    geo_precooler_activation_temperature:
+    change_over_pump_start_temperature:
+    change_over_pump_stop_delay:
+    free_cooling_outdoor_high_limit:
+    free_cooling_outdoor_low_limit:
+    free_cooling_room_cancel_temperature:
+    free_cooling_start_minute:
+    free_cooling_end_minute:
+    supply_fan_k_factor:
+    extract_fan_k_factor:
+    supply_pressure_at_0v:
+    supply_pressure_at_10v:
+    extract_pressure_at_0v:
+    extract_pressure_at_10v:
+    supply_flow_alarm_limit:
+    supply_pressure_alarm_limit:
+    extract_flow_alarm_limit:
+    extract_pressure_alarm_limit:
+
+switch:
+  - platform: systemair
+    eco_mode:
+    free_cooling:
+    humidity_demand_control:
+    co2_demand_control:
+    cooling_recovery:
+    humidity_transfer_control:
+    passive_house:
+    manual_fan_stop_allowed:
+    automatic_daylight_saving:
+
+button:
+  - platform: systemair
+    filter_reset:

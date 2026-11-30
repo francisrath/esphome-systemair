@@ -1,0 +1,28 @@
+# The smallest config: the hub and one sensor, no climate. Catches sources that need a platform that isn't used.
+esphome:
+  name: systemair-hub-only
+
+esp32:
+  board: esp32-s3-devkitc-1
+  framework:
+    type: esp-idf
+
+logger:
+
+external_components:
+  - source:
+      type: local
+      path: ../../../components
+
+uart:
+  id: uart_bus
+  tx_pin: GPIO17
+  rx_pin: GPIO18
+  baud_rate: 115200
+
+systemair:
+  uart_id: uart_bus
+
+sensor:
+  - platform: systemair
+    supply_air_temperature:
