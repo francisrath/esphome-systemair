@@ -52,3 +52,5 @@ async def to_code(config):
             )
             await select.register_select(var, conf, options=conf.get(CONF_OPTIONS, list(reg.options.keys())))
             cg.add(hub.add_item(var))
+            if key == "user_mode":
+                cg.add(hub.track_auto_conditions())

@@ -23,7 +23,13 @@ static constexpr uint16_t REG_MODBUS_BAUD_RATE = 17001;
 static constexpr uint16_t REG_MODBUS_PARITY = 17002;
 static constexpr uint16_t REG_UNIT_MODEL = 8020;  // ASCII, one character per register
 static constexpr uint16_t UNIT_MODEL_LENGTH = 20;
-static constexpr uint16_t REG_USER_MODE_CHANGE_REQUEST = 1161;  // takes the user mode + 1 (modes 0-6), clears itself
+static constexpr uint16_t REG_USER_MODE_CHANGE_REQUEST = 1161;
+static constexpr uint16_t USER_MODE_REQUEST_AUTO = 1;  // 1161 takes the mode + 1
+// Auto only holds while one of these is on; otherwise the unit drops back to Manual on its next control cycle.
+static constexpr uint16_t REG_HUMIDITY_DEMAND_CONTROL = 1034;
+static constexpr uint16_t REG_CO2_DEMAND_CONTROL = 1043;
+static constexpr uint16_t REG_AIRFLOW_REGULATION_TYPE = 1273;  // 4 = External
+static constexpr uint16_t REG_WEEK_SCHEDULE_ACTIVE = 8603;  // takes the user mode + 1 (modes 0-6), clears itself
 
 enum ValueType : uint8_t {
   VALUE_U16,
@@ -91,6 +97,13 @@ class Systemair : public PollingComponent, public uart::UARTDevice {
   float get_setup_priority() const override { return setup_priority::DATA; }
 
   void add_item(SystemairItem *item) { this->items_.push_back(item); }
+  /// Poll what Auto needs (demand control, week schedule, external airflow). Called by the entities that offer Auto.
+  void track_auto_conditions();
+  /// 1 if the unit can hold Auto, 0 if not, -1 while not known yet.
+  int8_t auto_allowed() const;
+  void add_on_auto_allowed_callback(std::function<void(bool)> &&callback) {
+    this->auto_callbacks_.push_back(std::move(callback));
+  }
   /// Write a register, unless it already holds the value: some writes act even then (7000 restarts the filter timer,
   /// 17000-17002 reapply the port settings). When the register isn't polled it reads it first. `force` skips the
   /// check, for writes that trigger something.
@@ -157,6 +170,10 @@ class Systemair : public PollingComponent, public uart::UARTDevice {
   void publish_status_(const char *status);
 
   std::vector<SystemairItem *> items_;
+  std::array<int32_t, 4> auto_conditions_{-1, -1, -1, -1};  // 1034, 1043, 1273, 8603; -1 while unknown
+  bool tracking_auto_{false};
+  int8_t auto_allowed_last_{-1};
+  std::vector<std::function<void(bool)>> auto_callbacks_;
   std::vector<Range> ranges_;
   uint8_t address_{1};
   uint16_t reply_timeout_ms_{100};

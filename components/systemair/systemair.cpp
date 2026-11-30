@@ -235,11 +235,45 @@ uint16_t *Systemair::cached_(uint16_t reg) {
   return nullptr;
 }
 
+void Systemair::track_auto_conditions() {
+  if (this->tracking_auto_)
+    return;
+  this->tracking_auto_ = true;
+  static constexpr std::array<uint16_t, 4> REGS = {REG_HUMIDITY_DEMAND_CONTROL, REG_CO2_DEMAND_CONTROL,
+                                                   REG_AIRFLOW_REGULATION_TYPE, REG_WEEK_SCHEDULE_ACTIVE};
+  for (size_t i = 0; i < REGS.size(); i++) {
+    this->add_item(new SystemairCallbackItem(REGS[i], VALUE_U16, [this, i](int32_t v) {
+      this->auto_conditions_[i] = i == 2 ? v == 4 : v != 0;
+      const int8_t allowed = this->auto_allowed();
+      if (allowed >= 0 && allowed != this->auto_allowed_last_) {
+        this->auto_allowed_last_ = allowed;
+        for (auto &callback : this->auto_callbacks_)
+          callback(allowed);
+      }
+    }));
+  }
+}
+
+int8_t Systemair::auto_allowed() const {
+  bool all_known = true;
+  for (int32_t condition : this->auto_conditions_) {
+    if (condition == 1)
+      return 1;
+    if (condition < 0)
+      all_known = false;
+  }
+  return all_known ? 0 : -1;
+}
+
 void Systemair::write_register(uint16_t address, uint16_t value, bool force) {
   // The entity has already shown the new value. Publish the next poll's values even if unchanged, so a write the
   // unit refused shows up.
   for (auto *item : this->items_)
     item->forget();
+  if (address == REG_USER_MODE_CHANGE_REQUEST && value == USER_MODE_REQUEST_AUTO && this->auto_allowed() == 0) {
+    ESP_LOGW(TAG, "Not switching to Auto: the unit needs demand control, a week schedule or external airflow for it");
+    return;
+  }
   if (this->is_checking()) {
     // The start-up check or auto-configuration owns the line, and a write now could upset it.
     ESP_LOGW(TAG, "Still connecting to the unit, dropping the write to register %u", address);

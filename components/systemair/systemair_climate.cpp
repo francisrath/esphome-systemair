@@ -17,6 +17,16 @@ static constexpr uint16_t USER_MODE_AWAY = 5;
 
 void SystemairClimate::setup() {
   this->set_supported_custom_presets({"Auto", "Manual", "Crowded", "Refresh", "Fireplace", "Holiday"});
+  // Offer Auto only while the unit can hold it. Home Assistant reads the presets when it connects, so a change
+  // shows after a reconnect; the hub refuses Auto meanwhile.
+  this->hub_->track_auto_conditions();
+  this->hub_->add_on_auto_allowed_callback([this](bool allowed) {
+    if (allowed) {
+      this->set_supported_custom_presets({"Auto", "Manual", "Crowded", "Refresh", "Fireplace", "Holiday"});
+    } else {
+      this->set_supported_custom_presets({"Manual", "Crowded", "Refresh", "Fireplace", "Holiday"});
+    }
+  });
   this->mode = climate::CLIMATE_MODE_FAN_ONLY;
   // The hub polls these with the other entities.
   this->hub_->add_item(new SystemairCallbackItem(REG_FAN_LEVEL, VALUE_U16, [this](int32_t v) {

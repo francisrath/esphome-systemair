@@ -149,6 +149,8 @@ The old slave ID can't be known, because a broadcast never reveals it. Even and 
 
 Home Assistant translates the fan modes and the Away preset into your language. The custom presets show as written.
 
+The unit only holds Auto while humidity or CO2 demand control is on (`humidity_demand_control`, `co2_demand_control`), a week schedule is active, or the airflow regulation type is External; otherwise it drops back to Manual within seconds. So the Auto preset is only offered while one of those is on (Home Assistant picks up a change after it reconnects), and a request for Auto, from the climate entity or the `user_mode` select, is refused while none is.
+
 A temperature sensor that isn't fitted reads 0.0 °C rather than unavailable, and a broken one holds its last value.
 
 Fan mode Off is only offered when manual fan stop is allowed in the unit's settings (Home Assistant picks up a change after it reconnects). Fan mode
