@@ -111,7 +111,7 @@ The component talks Modbus RTU itself, so there is no `modbus:` block. Only the 
 
 ### Which port
 
-With `port: auto` the hub listens for 1.5 s at start-up. The panel bus carries hundreds of packets a second; the external port is silent until spoken to. So traffic means the panel bus, silence the external port.
+With `port: auto` the hub listens at start-up. The external port is silent until spoken to, so a single panel-bus packet decides it. With a control panel on the bus that takes a moment; a board alone on the panel bus waits for the unit's next poll of a free address, which can take about 10 s. After 12 s of silence it uses the external port, so on the external port `port: modbus` saves that wait at every start.
 
 On the panel bus the hub joins like a SAVE CONNECT module: it waits for the unit to offer the free address a turn (it sweeps free addresses about every 10 s), then gets a turn every few milliseconds and sends one request per turn. Each poll is one bulk read (the control panel's fc 0x41, up to 262 registers), so all entities update together. Nothing needs setting up on the unit, so this also works when the external port is off. Give the `uart` an `rx_buffer_size` of 1024 or more, because the bus is busy. The `modbus_status` text sensor shows `OK (panel bus, address 3)`.
 

@@ -23,8 +23,10 @@ static constexpr size_t MAX_QUEUE = 32;
 static constexpr uint32_t MAX_GAP = 32;  // unused registers a read may span to join two ranges
 static constexpr uint8_t OFFLINE_AFTER = 5;  // consecutive failed requests before the unit counts as offline
 
-static constexpr uint32_t LISTEN_TIME_MS = 1500;  // the panel bus carries hundreds of packets a second
-static constexpr uint32_t PANEL_MIN_FRAMES = 3;
+// With a control panel the bus carries hundreds of packets a second; without one the unit only polls free addresses,
+// as rarely as about every 10 s. One valid packet decides it, since the external port is silent until spoken to.
+static constexpr uint32_t LISTEN_MAX_MS = 12000;
+static constexpr uint32_t LISTEN_AFTER_FIRST_MS = 1500;  // keep listening to see which addresses are taken
 static constexpr uint32_t PANEL_REPLY_TIMEOUT_MS = 300;    // the unit answers straight away
 static constexpr uint32_t PANEL_MODEL_TIMEOUT_MS = 25000;  // the first turn comes with a sweep, about every 10 s
 static constexpr uint32_t PANEL_TURN_TIMEOUT_MS = 30000;
@@ -474,7 +476,8 @@ void Systemair::panel_start_() {
 }
 
 void Systemair::on_panel_frame_(const uint8_t *frame, size_t len) {
-  this->panel_frames_++;
+  if (this->panel_frames_++ == 0)
+    this->panel_first_at_ = millis();
   const int from = panel_bus::token_answer_from(frame, len);
   if (from >= 0 && from < 16)
     this->panel_seen_ |= 1u << from;
@@ -619,10 +622,11 @@ void Systemair::loop() {
     return;
   const uint32_t now = millis();
   if (this->state_ == State::LISTEN) {
-    if (now - this->state_since_ < LISTEN_TIME_MS)
+    const bool heard = this->panel_frames_ > 0;
+    if (heard ? now - this->panel_first_at_ < LISTEN_AFTER_FIRST_MS : now - this->state_since_ < LISTEN_MAX_MS)
       return;
-    if (this->panel_frames_ >= PANEL_MIN_FRAMES || this->port_ == Port::PANEL) {
-      ESP_LOGI(TAG, "Panel bus: %" PRIu32 " packets in %" PRIu32 " ms", this->panel_frames_, LISTEN_TIME_MS);
+    if (heard || this->port_ == Port::PANEL) {
+      ESP_LOGI(TAG, "Panel bus: %" PRIu32 " packets in %" PRIu32 " ms", this->panel_frames_, now - this->state_since_);
       this->panel_start_();
     } else {
       ESP_LOGI(TAG, "No panel-bus traffic: using the external Modbus port");

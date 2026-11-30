@@ -73,7 +73,7 @@ enum class Port : uint8_t { AUTO, MODBUS, PANEL };
 /// registers its entities need, grouped into contiguous reads, and sends their writes. It talks Modbus RTU itself:
 /// fc 3 reads, fc 6 writes and, on the panel bus, the control panel's fc 0x41 bulk read, one request at a time.
 ///
-/// With port: auto it first listens for 1.5 s: panel-bus traffic means the panel bus, silence the external port.
+/// With port: auto it first listens for up to 12 s: a panel-bus packet means the panel bus, silence the external port.
 ///
 /// External port: it reads one register with the configured settings and, with auto_configure, tries every baud
 /// rate and parity the unit supports: per combination it broadcasts the slave address, the configured parity and
@@ -191,6 +191,7 @@ class Systemair : public PollingComponent, public uart::UARTDevice {
   int panel_other_{-1};       // another device that just took its turn: its next frame is its request
   bool panel_ok_{false};      // turns are coming
   uint32_t panel_frames_{0};
+  uint32_t panel_first_at_{0};
   uint32_t panel_turns_{0};
   uint32_t panel_last_turn_{0};
   uint32_t timeouts_{0};
