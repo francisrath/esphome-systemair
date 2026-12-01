@@ -40,14 +40,14 @@ Any ESP32 with an RS-485 transceiver works (ESP32 only, ESPHome 2026.11 or newer
 
 ### Wiring
 
-Both connection points carry the same four wires, and the ESP can take its power from the unit's 24 V:
+The two ports are on different connectors: the panel bus is only on the RJ22 socket, and the external Modbus port is only on the screw terminals in the termination box. Both carry the same four wires, so the ESP can take its power from the unit's 24 V on either:
 
 | | GND | +24 V | RS-485 B | RS-485 A |
 |---|---|---|---|---|
 | Panel bus, RJ22 (4P4C) socket | pin 1 | pin 2 | pin 3 | pin 4 |
-| Screw terminals in the termination box | GND | +24 V | B | A |
+| External Modbus port, screw terminals in the termination box | GND | +24 V | B | A |
 
-Use a straight 1:1 cable for the RJ22 socket. This pinout is from a SAVE VSR 500; check it on other models before connecting, because a swapped wire puts 24 V on the RS-485 pins. The Waveshare board above runs on the unit's 24 V with all four wires connected, on either connection point.
+Use a straight 1:1 cable for the RJ22 socket. This pinout is from a SAVE VSR 500; check it on other models before connecting, because a swapped wire puts 24 V on the RS-485 pins. The Waveshare board above runs on the unit's 24 V with all four wires connected, on either port.
 
 **Measure before you connect the board.** With the unit powered and the board not yet connected, measure at the end of the cable that goes into the board, not only at the socket. Many ready-made RJ cables are reversed (pin 1 to pin 4), and a reversed cable swaps +24 V and GND with the data pair.
 
