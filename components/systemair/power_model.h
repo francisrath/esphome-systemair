@@ -133,8 +133,10 @@ inline float fan_power(float fan_w, float rated_rpm, float rpm, float output_pct
   return fan_w * std::min(1.0f, 1.59f * o * o * o);
 }
 
-/// The heater's on-time is about 1.2 times the triac output register (2148): measured on a VSR 500 against a power
-/// meter from 2.5 to 30 % (2026-12-02), and by stopwatch (20 % gave 14 s on per minute, 8 % gave 5 s).
+/// The heater's on-time is about 1.2 times the triac output register (2148). The firmware (v1.24.0) runs the heater as
+/// slow PWM with an on-time of 0.6 x 2148 counter steps, a fixed constant for every unit; against a power meter on a
+/// VSR 500 the cycle came out at about 50 steps, so 0.6 / 50 = 1.2 % per %, continuous from about 83 %. Measured
+/// from 2.5 to 30 % (2026-12-02), and by stopwatch (20 % gave 14 s on per minute, 8 % gave 5 s).
 static constexpr float HEATER_DUTY_SCALE = 1.2f;
 
 inline float heater_power(float heater_w, float heater_pct, float scale = HEATER_DUTY_SCALE) {
