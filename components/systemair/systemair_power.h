@@ -28,8 +28,6 @@ class SystemairPower : public Component {
   void set_fan_rated_rpm(float rpm) { this->rpm_override_ = rpm; }
   void set_heater_power(float w) { this->heater_override_ = w; }
   void set_heater_duty_scale(float scale) { this->scale_override_ = scale; }
-  void set_heater_active_power(float w) { this->active_override_ = w; }
-  void set_heater_hold(uint32_t ms) { this->hold_override_ = ms / 1000.0f; }
   float get_setup_priority() const override { return setup_priority::DATA; }
 
   void setup() override {
@@ -61,15 +59,12 @@ class SystemairPower : public Component {
                   "  Fan rated power: %.0f W per fan (%s)\n"
                   "  Fan rated speed: %u / %u rpm (%s)\n"
                   "  Heater power: %.0f W (%s)\n"
-                  "  Heater on-time: %.2f x triac output (%s)\n"
-                  "  Heater stage: +%.0f W while active (%s), held %.0f s after demand stops (%s)",
+                  "  Heater on-time: %.2f x triac output (%s)",
                   this->model_.c_str(), this->row_->family, this->row_->size, this->row_->variant ? " " : "",
                   this->row_->variant ? this->row_->variant : "", this->row_->source, this->base_w_(),
                   source(this->base_override_), this->fan_w_(), source(this->fan_override_),
                   (unsigned) this->rated_rpm_(0), (unsigned) this->rated_rpm_(1), this->rpm_source_(),
-                  this->heater_w_(), this->heater_source_(), this->heater_scale_(), source(this->scale_override_),
-                  this->heater_active_w_(), source(this->active_override_), this->heater_hold_s_(),
-                  source(this->hold_override_));
+                  this->heater_w_(), this->heater_source_(), this->heater_scale_(), source(this->scale_override_));
   }
 
  protected:
@@ -81,12 +76,6 @@ class SystemairPower : public Component {
   float base_w_() const { return std::isnan(this->base_override_) ? this->row_->base_w : this->base_override_; }
   float heater_scale_() const {
     return std::isnan(this->scale_override_) ? this->row_->heater_scale : this->scale_override_;
-  }
-  float heater_active_w_() const {
-    return std::isnan(this->active_override_) ? this->row_->heater_active_w : this->active_override_;
-  }
-  float heater_hold_s_() const {
-    return std::isnan(this->hold_override_) ? this->row_->heater_hold_s : this->hold_override_;
   }
   float fan_w_() const { return std::isnan(this->fan_override_) ? this->row_->fan_w : this->fan_override_; }
   // 0 while unknown: then fan power comes from the output %.
@@ -161,11 +150,7 @@ class SystemairPower : public Component {
       return;
     }
     this->calibrate_(now);
-    if (this->in_[4] > 0)
-      this->heater_active_at_ = now;
-    const uint32_t since = this->heater_active_at_ == 0 ? UINT32_MAX : now - this->heater_active_at_;
-    float w = this->base_w_() + heater_power(this->heater_w_(), this->in_[4], this->heater_scale_(),
-                                             this->heater_active_w_(), since, this->heater_hold_s_());
+    float w = this->base_w_() + heater_power(this->heater_w_(), this->in_[4], this->heater_scale_());
     for (int fan = 0; fan < 2; fan++)
       w += fan_power(this->fan_w_(), this->rated_rpm_(fan), this->in_[fan], this->in_[2 + fan]);
     // Each interval counts at the power found at its start; the values only change at polls.
@@ -197,8 +182,7 @@ class SystemairPower : public Component {
   sensor::Sensor *power_sensor_{nullptr};
   sensor::Sensor *energy_sensor_{nullptr};
   float base_override_{NAN}, fan_override_{NAN}, rpm_override_{NAN}, heater_override_{NAN};
-  float scale_override_{NAN}, active_override_{NAN}, hold_override_{NAN};
-  uint32_t heater_active_at_{0};  // when the triac output was last above 0
+  float scale_override_{NAN};
   const PowerModel *row_{&POWER_MODEL_FALLBACK};
   bool selected_{false};
   std::string model_;

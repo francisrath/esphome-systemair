@@ -24,14 +24,12 @@
 
 namespace esphome::systemair {
 
-/// The heater's on-time is about 1.2 times the triac output register (2148). The firmware (v1.24.0) runs the heater as
-/// slow PWM with an on-time of 0.6 x 2148 counter steps, a fixed constant for every unit; against a power meter on a
-/// VSR 500 the cycle came out at about 50 steps, so 0.6 / 50 = 1.2 % per %, continuous from about 83 %. Measured
-/// from 2.5 to 30 % (2026-12-02), and by stopwatch (20 % gave 14 s on per minute, 8 % gave 5 s).
+/// The heater runs as slow PWM: every 60 s it switches on for 0.6 s per % of the triac output (2148) read at the
+/// pulse start (firmware v1.24.0, and measured against a power meter on a VSR 500, 2026-12-02). So the firmware duty
+/// is 1.0 x 2148. But 2148 swings within each minute: it peaks at the pulse start and drops once the heated air reaches
+/// the sensor, so its average understates the on-time. Against the meter the average needed about 1.2 (1.23 at 18 %,
+/// 1.04 at 2-5 %), so the estimate uses that factor.
 static constexpr float HEATER_DUTY_SCALE = 1.2f;
-/// With an electric heater (3001 = 1) the firmware also holds the heater stage active for 120 ticks (about 2 min)
-/// after demand drops to 0. Against the power meter that showed as about 15 W more whenever the heater was active,
-/// and nothing at a steady 0 %.
 
 struct PowerModel {
   const char *family;   // VTR, VSR, VTC, VSC
@@ -42,10 +40,7 @@ struct PowerModel {
   uint16_t fan_rpm;     // at full output; 0 = unknown
   float heater_w;       // electric after-heater; 0 = none as standard (a water coil or an accessory)
   char source;          // M measured, O official data sheet, T third party, C sources disagree
-  // Heater timing, measured on a VSR 500 (2026-12-02) and the same in every row unless a model is measured otherwise:
-  float heater_scale = HEATER_DUTY_SCALE;  // heater on-time / triac output (2148)
-  float heater_active_w = 15;              // extra draw while the heater stage is active (on, or in its hold)
-  uint16_t heater_hold_s = 120;            // the firmware keeps the stage active this long after demand drops
+  float heater_scale = HEATER_DUTY_SCALE;  // heater on-time / average triac output (2148)
 };
 
 static const PowerModel POWER_MODELS[] = {
@@ -146,19 +141,9 @@ inline float fan_power(float fan_w, float rated_rpm, float rpm, float output_pct
   return fan_w * std::min(1.0f, 1.59f * o * o * o);
 }
 
-
+/// Average heater power at a triac output %, capped at full power.
 inline float heater_power(float heater_w, float heater_pct, float scale = HEATER_DUTY_SCALE) {
   return heater_w * std::min(1.0f, scale * std::clamp(heater_pct, 0.0f, 100.0f) / 100);
-}
-
-/// Heater power including the stage's own draw while it is active: while the triac output is above 0, and for
-/// hold_s after it last was. ms_since_active: time since the output was last above 0.
-inline float heater_power(float heater_w, float heater_pct, float scale, float active_w, uint32_t ms_since_active,
-                          uint16_t hold_s) {
-  if (heater_w <= 0)
-    return 0;
-  const bool active = heater_pct > 0 || ms_since_active < uint32_t(hold_s) * 1000;
-  return heater_power(heater_w, heater_pct, scale) + (active ? active_w : 0);
 }
 
 }  // namespace esphome::systemair

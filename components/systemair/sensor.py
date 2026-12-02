@@ -34,9 +34,6 @@ _POWER_MODEL = {
     "fan_rated_rpm": ("set_fan_rated_rpm", cv.int_range(500, 10000)),
     "heater_power": ("set_heater_power", cv.All(_WATT, cv.Range(min=0, max=10000))),
     "heater_duty_scale": ("set_heater_duty_scale", cv.float_range(min=0.5, max=2)),
-    "heater_active_power": ("set_heater_active_power", cv.All(_WATT, cv.Range(min=0, max=100))),
-    "heater_hold": ("set_heater_hold", cv.All(cv.positive_time_period_milliseconds,
-                                              cv.Range(max=cv.TimePeriod(minutes=10)))),
 }
 
 CONFIG_SCHEMA = SYSTEMAIR_CLIENT_SCHEMA.extend(
@@ -77,4 +74,4 @@ async def to_code(config):
         if CONF_ESTIMATED_ENERGY in config:
             cg.add(power.set_energy_sensor(await sensor.new_sensor(config[CONF_ESTIMATED_ENERGY])))
         for key, value in config.get(CONF_POWER_MODEL, {}).items():
-            cg.add(getattr(power, _POWER_MODEL[key][0])(getattr(value, "total_milliseconds", value)))
+            cg.add(getattr(power, _POWER_MODEL[key][0])(value))

@@ -243,7 +243,7 @@ P = base + fan power × ((supply rpm / rated rpm)³ + (extract rpm / rated rpm)�
 
 Fan power follows the cube of the fan speed. On a VSR 500 with a plug-in power meter this was within 2.5 % from 2100 to 4080 rpm (61 W at Low, 186 W at High, 348 W at Refresh). It covers the fans, the controller with one panel and the ESP board, and the electric after-heater. It leaves out the heat-exchanger motor (a few watts) and anything outside the unit, such as a duct preheater.
 
-The heater switches its full power on and off about once a minute. Its on-time is about 1.2 times the triac output % (measured on a VSR 500 against a power meter from 2.5 to 30 %), so the estimate uses that factor, capped at full power. With an electric heater the firmware also keeps the heater stage active for about 2 minutes after demand stops, which measured as about 15 W more while the heater is active. The power sensor shows the average, not the pulses. The heater is resistive, so ±2 % mains voltage gives about ±4 % heater power.
+The heater switches its full power on every 60 s, for 0.6 s per % of the triac output at that moment. The triac output dips after each pulse as the heated air reaches the sensor, so its average understates the on-time: against a power meter on a VSR 500 the heater ran about 1.2 times the average triac output %, so the estimate uses that factor, capped at full power. The power sensor shows the average, not the pulses. The heater is resistive, so ±2 % mains voltage gives about ±4 % heater power.
 
 `estimated_energy` adds the power up on the ESP at every poll and keeps the total in flash, so it survives restarts and doesn't depend on how often Home Assistant gets updates. It's a `total_increasing` sensor, ready for the Energy dashboard. Time when the unit doesn't answer isn't counted.
 
@@ -275,9 +275,7 @@ sensor:
       fan_rated_power: 169 W  # per fan
       fan_rated_rpm: 4020
       heater_power: 1000 W    # 0 for no electric heater
-      heater_duty_scale: 1.2  # heater on-time / triac output %
-      heater_active_power: 15 W  # extra draw while the heater stage is active
-      heater_hold: 120s          # how long the stage stays active after demand stops
+      heater_duty_scale: 1.2  # heater on-time / average triac output %
 ```
 
 To calibrate with a power meter, run the fans at a steady level with the heater off and adjust `fan_rated_rpm` until the estimate matches. The log shows the values in use and where each came from. Measurements from other models are welcome: the model name, both fan speeds and the measured power.
