@@ -24,11 +24,12 @@
 
 namespace esphome::systemair {
 
-/// The heater runs as slow PWM: every 60 s it switches on for 0.6 s per % of the triac output (2148) read at the
-/// pulse start (firmware v1.24.0, and measured against a power meter on a VSR 500, 2026-12-02). So the firmware duty
-/// is 1.0 x 2148. But 2148 swings within each minute: it peaks at the pulse start and drops once the heated air reaches
-/// the sensor, so its average understates the on-time. Against the meter the average needed about 1.2 (1.23 at 18 %,
-/// 1.04 at 2-5 %), so the estimate uses that factor.
+/// The heater runs as slow PWM: each minute of the unit's clock (seconds in register 6005) it switches on at second 0
+/// and stays on while the second is below 0.6 x the triac output (2148) (firmware v1.24.0, and measured against a power
+/// meter on a VSR 500, 2026-12-02). So the on-time is set by 2148 at the pulse start, and the duty is that value %.
+/// But 2148 swings within each minute: it peaks at the pulse start and drops once the heated air reaches the sensor.
+/// Without the clock, the estimate has only the average, which needed about 1.2 against the meter (1.23 at 18 %, 1.04
+/// at 2-5 %).
 static constexpr float HEATER_DUTY_SCALE = 1.2f;
 
 struct PowerModel {
@@ -145,5 +146,20 @@ inline float fan_power(float fan_w, float rated_rpm, float rpm, float output_pct
 inline float heater_power(float heater_w, float heater_pct, float scale = HEATER_DUTY_SCALE) {
   return heater_w * std::min(1.0f, scale * std::clamp(heater_pct, 0.0f, 100.0f) / 100);
 }
+
+/// The triac output at the start of the heater's current cycle: the value read closest after the unit's clock passed
+/// second 0. NAN until a cycle has been seen.
+struct HeaterCycle {
+  float update(uint32_t now_ms, int32_t second, float pct) {
+    const uint32_t start = now_ms - uint32_t(second) * 1000;
+    // A new cycle when its start moved by more than half a minute (jitter between the clocks is about a second).
+    if (std::isnan(this->pct) || uint32_t(start - this->start + 30000) > 60000)
+      this->pct = pct;
+    this->start = start;
+    return this->pct;
+  }
+  uint32_t start{0};
+  float pct{NAN};
+};
 
 }  // namespace esphome::systemair

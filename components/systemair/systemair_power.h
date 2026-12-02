@@ -5,6 +5,8 @@
 #ifdef USE_SENSOR
 #include <array>
 #include <cmath>
+#include <cstdio>
+#include <string>
 
 #include "esphome/components/sensor/sensor.h"
 #include "esphome/core/component.h"
@@ -31,8 +33,8 @@ class SystemairPower : public Component {
   float get_setup_priority() const override { return setup_priority::DATA; }
 
   void setup() override {
-    // Supply and extract fan speed, supply and extract fan output, heater triac output, heater type.
-    static constexpr std::array<uint16_t, 6> REGS = {12400, 12401, 14000, 14001, 2148, 3001};
+    // Supply and extract fan speed, supply and extract fan output, heater triac output, heater type, clock seconds.
+    static constexpr std::array<uint16_t, 7> REGS = {12400, 12401, 14000, 14001, 2148, 3001, 6005};
     for (size_t i = 0; i < REGS.size(); i++)
       this->hub_->add_item(new SystemairCallbackItem(REGS[i], VALUE_U16, [this, i](int32_t v) { this->in_[i] = v; }));
     this->rpm_pref_ = global_preferences->make_preference<std::array<uint16_t, 2>>(fnv1_hash("systemair_fan_rpm"));
@@ -59,12 +61,12 @@ class SystemairPower : public Component {
                   "  Fan rated power: %.0f W per fan (%s)\n"
                   "  Fan rated speed: %u / %u rpm (%s)\n"
                   "  Heater power: %.0f W (%s)\n"
-                  "  Heater on-time: %.2f x triac output (%s)",
+                  "  Heater on-time: %s",
                   this->model_.c_str(), this->row_->family, this->row_->size, this->row_->variant ? " " : "",
                   this->row_->variant ? this->row_->variant : "", this->row_->source, this->base_w_(),
                   source(this->base_override_), this->fan_w_(), source(this->fan_override_),
                   (unsigned) this->rated_rpm_(0), (unsigned) this->rated_rpm_(1), this->rpm_source_(),
-                  this->heater_w_(), this->heater_source_(), this->heater_scale_(), source(this->scale_override_));
+                  this->heater_w_(), this->heater_source_(), this->duty_source_().c_str());
   }
 
  protected:
@@ -76,6 +78,15 @@ class SystemairPower : public Component {
   float base_w_() const { return std::isnan(this->base_override_) ? this->row_->base_w : this->base_override_; }
   float heater_scale_() const {
     return std::isnan(this->scale_override_) ? this->row_->heater_scale : this->scale_override_;
+  }
+  bool clock_() const { return this->in_[6] >= 0 && this->in_[6] < 60; }
+  std::string duty_source_() const {
+    if (this->clock_())
+      return "triac output at each pulse start (clock seconds)";
+    char buf[64];
+    snprintf(buf, sizeof(buf), "%.2f x average triac output (%s)", this->heater_scale_(),
+             source(this->scale_override_));
+    return buf;
   }
   float fan_w_() const { return std::isnan(this->fan_override_) ? this->row_->fan_w : this->fan_override_; }
   // 0 while unknown: then fan power comes from the output %.
@@ -150,7 +161,10 @@ class SystemairPower : public Component {
       return;
     }
     this->calibrate_(now);
-    float w = this->base_w_() + heater_power(this->heater_w_(), this->in_[4], this->heater_scale_());
+    // With the unit's clock the on-time is known from the triac output at the pulse start; without it, scale the average.
+    float w = this->base_w_() +
+              (this->clock_() ? heater_power(this->heater_w_(), this->cycle_.update(now, this->in_[6], this->in_[4]), 1)
+                              : heater_power(this->heater_w_(), this->in_[4], this->heater_scale_()));
     for (int fan = 0; fan < 2; fan++)
       w += fan_power(this->fan_w_(), this->rated_rpm_(fan), this->in_[fan], this->in_[2 + fan]);
     // Each interval counts at the power found at its start; the values only change at polls.
@@ -186,7 +200,8 @@ class SystemairPower : public Component {
   const PowerModel *row_{&POWER_MODEL_FALLBACK};
   bool selected_{false};
   std::string model_;
-  std::array<int32_t, 6> in_{-1, -1, -1, -1, -1, -1};
+  std::array<int32_t, 7> in_{-1, -1, -1, -1, -1, -1, -1};
+  HeaterCycle cycle_;
   std::array<uint16_t, 2> calibrated_rpm_{0, 0};
   std::array<uint32_t, 2> full_since_{0, 0};
   ESPPreferenceObject rpm_pref_, energy_pref_;

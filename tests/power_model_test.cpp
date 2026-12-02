@@ -18,6 +18,19 @@ static void expect(const char *name, const char *family, int size, const char *v
 
 // Total power of a VSR 500 with the table values, against the plug readings (at 235 V; the heater row at 230 V).
 static float vsr500(float rpm_s, float rpm_e, float heater_pct) {
+  // The triac output at the pulse start holds for the whole cycle, at 1 s polling and at 15 s polling.
+  HeaterCycle c;
+  assert(c.update(100000, 58, 30) == 30);
+  assert(c.update(103000, 1, 20) == 20);   // wrapped: new cycle
+  assert(c.update(110000, 8, 12) == 20);
+  assert(c.update(161000, 59, 14) == 20);
+  assert(c.update(162000, 0, 22) == 22);
+  HeaterCycle d;
+  assert(d.update(0, 10, 20) == 20);
+  assert(d.update(15000, 25, 14) == 20);
+  assert(d.update(45000, 55, 16) == 20);
+  assert(d.update(60000, 10, 21) == 21);   // next cycle, first read 10 s in
+  assert(d.update(4000000000u, 10, 5) == 5);  // after a long gap, a new cycle too
   const PowerModel &m = find_power_model("SAVE VSR 500");
   return m.base_w + fan_power(m.fan_w, m.fan_rpm, rpm_s, 0) + fan_power(m.fan_w, m.fan_rpm, rpm_e, 0) +
          heater_power(m.heater_w, heater_pct);
