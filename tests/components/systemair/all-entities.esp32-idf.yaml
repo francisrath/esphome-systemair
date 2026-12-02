@@ -37,6 +37,10 @@ text_sensor:
 
 sensor:
   - platform: systemair
+    estimated_power:
+    estimated_energy:
+    power_model:
+      heater_power: 1000 W
     outdoor_air_temperature:
     supply_air_temperature:
     room_air_temperature:

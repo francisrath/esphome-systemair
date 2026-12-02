@@ -31,6 +31,8 @@ static constexpr uint16_t REG_CO2_DEMAND_CONTROL = 1043;
 static constexpr uint16_t REG_AIRFLOW_REGULATION_TYPE = 1273;  // 4 = External
 static constexpr uint16_t REG_WEEK_SCHEDULE_ACTIVE = 8603;  // takes the user mode + 1 (modes 0-6), clears itself
 
+static constexpr uint8_t OFFLINE_AFTER = 5;  // consecutive failed requests before the unit counts as offline
+
 enum ValueType : uint8_t {
   VALUE_U16,
   VALUE_S16,
@@ -123,6 +125,12 @@ class Systemair : public PollingComponent, public uart::UARTDevice {
   void check();
   /// True while the start-up check or auto-configuration runs.
   bool is_checking() const { return this->state_ != State::IDLE; }
+  /// True while polled values are current: past the start-up check, and the unit answers.
+  bool is_responding() const {
+    return !this->is_checking() && this->failures_ < OFFLINE_AFTER && (!this->panel_ || this->panel_ok_);
+  }
+  /// The unit model as read at start-up, empty until then.
+  const std::string &get_model() const { return this->model_; }
 
  protected:
   enum class State : uint8_t {
@@ -213,6 +221,7 @@ class Systemair : public PollingComponent, public uart::UARTDevice {
   uint32_t panel_last_turn_{0};
   uint32_t timeouts_{0};
   uint8_t failures_{0};          // consecutive failed requests after start-up
+  std::string model_;
   bool rx_more_{false};          // more received bytes follow the frame being handled
   bool bulk_unsupported_{false};  // the unit rejected a bulk read
   panel_bus::Parser panel_parser_;

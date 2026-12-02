@@ -230,6 +230,54 @@ Register numbers are protocol addresses: Systemair's *SAVE Modbus variable list*
 | `triac_output` | Heater triac output | 2148 | % |
 | `filter_remaining` | Filter time remaining | 7004 | d |
 | `user_mode_remaining` | User mode time remaining | 1110 | s |
+| `estimated_power` | Estimated power | see below | W |
+| `estimated_energy` | Estimated energy | see below | kWh |
+
+#### Estimated power and energy
+
+The unit has no power meter, so `estimated_power` calculates the power from what it does read:
+
+```
+P = base + fan power × ((supply rpm / rated rpm)³ + (extract rpm / rated rpm)³) + heater power × heater triac output %
+```
+
+Fan power follows the cube of the fan speed. On a VSR 500 with a plug-in power meter this was within 2.5 % from 2100 to 4080 rpm (61 W at Low, 186 W at High, 348 W at Refresh). It covers the fans, the controller with one panel and the ESP board, and the electric after-heater. It leaves out the heat-exchanger motor (a few watts) and anything outside the unit, such as a duct preheater.
+
+The heater switches its full power on and off about once a minute, with an on-time that follows the triac output %. The power sensor shows the average, not the pulses. The heater is resistive, so ±2 % mains voltage gives about ±4 % heater power.
+
+`estimated_energy` adds the power up on the ESP at every poll and keeps the total in flash, so it survives restarts and doesn't depend on how often Home Assistant gets updates. It's a `total_increasing` sensor, ready for the Energy dashboard. Time when the unit doesn't answer isn't counted.
+
+The values come from the model name the unit reports:
+
+| Model | Fan power per fan | Heater | Source |
+|---|---|---|---|
+| VSR 500 | 169 W, rated speed 4020 rpm | 1670 W | measured |
+| VSR 200 / 400 / 700 | 81 / 169 / 170 W | 1000 / 1670 / 1670 W | data sheet |
+| VSR 150, 300 | 86, 83 W | 500, 1670 W | data sheets disagree (150), third party (300) |
+| VTR 100 / 150 / 250 / 275 / 350 / 500 / 700 | 35 / 86 / 81 / 81 / 169 / 170 / 169 W | 0 / 500 / 500 / 500 / 1670 / 1670 / 0 W | data sheet |
+| VTR 200, 300 | 86, 88 W | 500, 1670 W | third party |
+| VTC 200 / 300 / 500 / 500 E / 700 | 81 / 85 / 170 / 85 / 170 W | 0 W | data sheet |
+| VSC 100 / 200 / 300 | 27 / 83 / 115 W | 0 W | data sheet |
+
+The base is 13 W for every model. A heater of 0 W means the model has none as standard (a water coil, or an accessory). When the unit's heater type isn't Electrical, the heater counts as 0 W whatever the table says. An unknown model gets 13 W base, 100 W per fan and no heater, with a warning in the log; please report the model name it shows.
+
+Only the VSR 500 has a known rated speed. On other models the component notes the fan speed after 30 s at full output (Refresh, for example) and keeps it in flash. Until then it estimates fan power from the output %, which is less exact.
+
+Any value can be set in yaml, and wins over the table:
+
+```yaml
+sensor:
+  - platform: systemair
+    estimated_power:
+    estimated_energy:
+    power_model:
+      base_power: 15 W        # a touch panel or SAVE CONNECT adds 1-2 W each
+      fan_rated_power: 169 W  # per fan
+      fan_rated_rpm: 4020
+      heater_power: 1000 W    # 0 for no electric heater
+```
+
+To calibrate with a power meter, run the fans at a steady level with the heater off and adjust `fan_rated_rpm` until the estimate matches. The log shows the values in use and where each came from. Measurements from other models are welcome: the model name, both fan speeds and the measured power.
 
 ### `binary_sensor`
 
