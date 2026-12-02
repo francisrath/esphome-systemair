@@ -133,8 +133,12 @@ inline float fan_power(float fan_w, float rated_rpm, float rpm, float output_pct
   return fan_w * std::min(1.0f, 1.59f * o * o * o);
 }
 
-inline float heater_power(float heater_w, float heater_pct) {
-  return heater_w * std::clamp(heater_pct, 0.0f, 100.0f) / 100;
+/// The heater's on-time is about 1.2 times the triac output register (2148): measured on a VSR 500 against a power
+/// meter from 2.5 to 30 % (2026-12-02), and by stopwatch (20 % gave 14 s on per minute, 8 % gave 5 s).
+static constexpr float HEATER_DUTY_SCALE = 1.2f;
+
+inline float heater_power(float heater_w, float heater_pct, float scale = HEATER_DUTY_SCALE) {
+  return heater_w * std::min(1.0f, scale * std::clamp(heater_pct, 0.0f, 100.0f) / 100);
 }
 
 }  // namespace esphome::systemair

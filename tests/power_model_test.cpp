@@ -47,6 +47,10 @@ int main() {
   assert(within(vsr500(3180, 3240, 100), 186 + 1670, 3));
   assert(vsr500(0, 0, 0) == 13);
   assert(vsr500(9000, 0, 0) == 13 + 169 * 1.1f);  // clamped
+  // Heater on-time is 1.2x the triac output, capped at full power.
+  assert(std::fabs(heater_power(1670, 20) - 1670 * 0.24f) < 0.1f);
+  assert(heater_power(1670, 90) == 1670);
+  assert(heater_power(1670, 20, 1) == 334);
 
   // Without a rated speed: from output %, capped at the rated power.
   assert(within(13 + 2 * fan_power(169, 0, 0, 44), 61, 5));

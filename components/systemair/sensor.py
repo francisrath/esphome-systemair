@@ -33,6 +33,7 @@ _POWER_MODEL = {
     "fan_rated_power": ("set_fan_rated_power", cv.All(_WATT, cv.Range(min=1, max=1000))),
     "fan_rated_rpm": ("set_fan_rated_rpm", cv.int_range(500, 10000)),
     "heater_power": ("set_heater_power", cv.All(_WATT, cv.Range(min=0, max=10000))),
+    "heater_duty_scale": ("set_heater_duty_scale", cv.float_range(min=0.5, max=2)),
 }
 
 CONFIG_SCHEMA = SYSTEMAIR_CLIENT_SCHEMA.extend(
