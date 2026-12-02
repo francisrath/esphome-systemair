@@ -31,7 +31,20 @@ namespace esphome::systemair {
 class SystemairSensor : public sensor::Sensor, public SystemairItem {
  public:
   SystemairSensor(uint16_t address, ValueType type, float scale) : SystemairItem(address, type), scale_(scale) {}
-  void on_value(int32_t raw) override { this->publish_state(raw * this->scale_); }
+  void on_value(int32_t raw) override {
+    float value = raw * this->scale_;
+    // Round to the entity's accuracy before publishing, and skip unchanged values. Registers
+    // like the filter timer (seconds, shown in days) otherwise publish a new fractional value
+    // on every poll and flood the Home Assistant recorder with meaningless changes.
+    int8_t decimals = this->get_accuracy_decimals();
+    if (decimals >= 0) {
+      float factor = std::pow(10.0f, decimals);
+      value = std::round(value * factor) / factor;
+    }
+    if (this->has_state() && value == this->get_raw_state())
+      return;
+    this->publish_state(value);
+  }
 
  protected:
   float scale_;
