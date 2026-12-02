@@ -23,7 +23,8 @@ class SystemairPower : public Component {
  public:
   explicit SystemairPower(Systemair *hub) : hub_(hub) {}
   void set_power_sensor(sensor::Sensor *sensor) { this->power_sensor_ = sensor; }
-  void set_energy_sensor(sensor::Sensor *sensor) { this->energy_sensor_ = sensor; }
+  // 0 total, 1 heater, 2 fans and base.
+  void set_energy_sensor(size_t i, sensor::Sensor *sensor) { this->energy_[i].sensor = sensor; }
   // Overrides of the model table; NAN = not set.
   void set_base_power(float w) { this->base_override_ = w; }
   void set_fan_rated_power(float w) { this->fan_override_ = w; }
@@ -40,10 +41,12 @@ class SystemairPower : public Component {
       this->hub_->add_item(new SystemairCallbackItem(REGS[i], VALUE_U16, [this, i](int32_t v) { this->in_[i] = v; }));
     this->rpm_pref_ = global_preferences->make_preference<std::array<uint16_t, 2>>(fnv1_hash("systemair_fan_rpm"));
     this->rpm_pref_.load(&this->calibrated_rpm_);
-    if (this->energy_sensor_ != nullptr) {
-      this->energy_pref_ = global_preferences->make_preference<double>(this->energy_sensor_->get_preference_hash());
-      this->energy_pref_.load(&this->energy_wh_);
-      this->energy_sensor_->publish_state(this->rounded_energy_());
+    for (auto &e : this->energy_) {
+      if (e.sensor == nullptr)
+        continue;
+      e.pref = global_preferences->make_preference<double>(e.sensor->get_preference_hash());
+      e.pref.load(&e.wh);
+      e.sensor->publish_state(e.kwh());
     }
     this->set_interval("power", this->hub_->get_update_interval(), [this]() { this->tick_(); });
   }
@@ -167,39 +170,41 @@ class SystemairPower : public Component {
     const float heater_w =
         heater_at_voltage(this->heater_w_(), this->voltage_ == nullptr ? NAN : this->voltage_->get_state());
     // With the unit's clock the on-time is known from the triac output at the pulse start; without it, scale the average.
-    float w = this->base_w_() +
-              (this->clock_() ? heater_power(heater_w, this->cycle_.update(now, this->in_[6], this->in_[4]), 1)
-                              : heater_power(heater_w, this->in_[4], this->heater_scale_()));
+    const float heater = this->clock_() ? heater_power(heater_w, this->cycle_.update(now, this->in_[6], this->in_[4]), 1)
+                                        : heater_power(heater_w, this->in_[4], this->heater_scale_());
+    float fans = this->base_w_();
     for (int fan = 0; fan < 2; fan++)
-      w += fan_power(this->fan_w_(), this->rated_rpm_(fan), this->in_[fan], this->in_[2 + fan]);
+      fans += fan_power(this->fan_w_(), this->rated_rpm_(fan), this->in_[fan], this->in_[2 + fan]);
+    const float w = heater + fans;
     // Each interval counts at the power found at its start; the values only change at polls.
-    if (this->counted_at_ != 0)
-      this->energy_wh_ += double(this->power_w_) * (now - this->counted_at_) / 3600000.0;
+    if (this->counted_at_ != 0) {
+      const double hours = (now - this->counted_at_) / 3600000.0;
+      for (size_t i = 0; i < 3; i++)
+        this->energy_[i].wh += this->power_w_[i] * hours;
+    }
     this->counted_at_ = now;
-    this->power_w_ = w;
+    this->power_w_ = {w, heater, fans};
 
     if (this->power_sensor_ != nullptr && this->power_sensor_->state != std::round(w))
       this->power_sensor_->publish_state(std::round(w));
-    if (this->energy_sensor_ != nullptr) {
-      const float kwh = this->rounded_energy_();
-      if (this->energy_sensor_->state != kwh)
-        this->energy_sensor_->publish_state(kwh);
-      if (now - this->saved_at_ >= SAVE_INTERVAL_MS)
-        this->save_energy_();
+    for (auto &e : this->energy_) {
+      if (e.sensor != nullptr && e.sensor->state != e.kwh())
+        e.sensor->publish_state(e.kwh());
     }
+    if (now - this->saved_at_ >= SAVE_INTERVAL_MS)
+      this->save_energy_();
   }
 
-  float rounded_energy_() const { return std::round(this->energy_wh_) / 1000.0f; }  // kWh, to the Wh
   void save_energy_() {
-    if (this->energy_sensor_ == nullptr)
-      return;
-    this->energy_pref_.save(&this->energy_wh_);
+    for (auto &e : this->energy_) {
+      if (e.sensor != nullptr)
+        e.pref.save(&e.wh);
+    }
     this->saved_at_ = millis();
   }
 
   Systemair *hub_;
   sensor::Sensor *power_sensor_{nullptr};
-  sensor::Sensor *energy_sensor_{nullptr};
   float base_override_{NAN}, fan_override_{NAN}, rpm_override_{NAN}, heater_override_{NAN};
   float scale_override_{NAN};
   const PowerModel *row_{&POWER_MODEL_FALLBACK};
@@ -210,9 +215,15 @@ class SystemairPower : public Component {
   sensor::Sensor *voltage_{nullptr};
   std::array<uint16_t, 2> calibrated_rpm_{0, 0};
   std::array<uint32_t, 2> full_since_{0, 0};
-  ESPPreferenceObject rpm_pref_, energy_pref_;
-  double energy_wh_{0};
-  float power_w_{0};
+  ESPPreferenceObject rpm_pref_;
+  struct Energy {
+    float kwh() const { return std::round(this->wh) / 1000.0f; }  // to the Wh
+    sensor::Sensor *sensor{nullptr};
+    ESPPreferenceObject pref;
+    double wh{0};
+  };
+  std::array<Energy, 3> energy_;     // total, heater, fans and base
+  std::array<float, 3> power_w_{};  // the same parts, at the last poll
   uint32_t counted_at_{0}, saved_at_{0};
 };
 

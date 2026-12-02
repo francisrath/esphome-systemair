@@ -42,6 +42,8 @@ sensor:
   - platform: systemair
     estimated_power:
     estimated_energy:
+    estimated_heater_energy:
+    estimated_fan_energy:
     power_model:
       heater_power: 1000 W
       heater_duty_scale: 1.2

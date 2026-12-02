@@ -26,6 +26,9 @@ _WATT = cv.float_with_unit("power", "(W)?")
 CONF_POWER_ID = "power_id"
 CONF_ESTIMATED_POWER = "estimated_power"
 CONF_ESTIMATED_ENERGY = "estimated_energy"
+# Optional split of the energy: heater, and fans plus base. Index into SystemairPower's energy counters.
+_ENERGY = {CONF_ESTIMATED_ENERGY: (0, "Estimated energy"), "estimated_heater_energy": (1, "Estimated heater energy"),
+           "estimated_fan_energy": (2, "Estimated fan energy")}
 CONF_POWER_MODEL = "power_model"
 CONF_VOLTAGE = "voltage"
 # power_model key -> setter. Every value is optional; the defaults come from the model table in power_model.h.
@@ -49,11 +52,14 @@ CONFIG_SCHEMA = SYSTEMAIR_CLIENT_SCHEMA.extend(
             sensor.sensor_schema(unit_of_measurement=UNIT_WATT, accuracy_decimals=0, device_class=DEVICE_CLASS_POWER,
                                  state_class=STATE_CLASS_MEASUREMENT),
         ),
-        cv.Optional(CONF_ESTIMATED_ENERGY): entity_key(
-            Reg(0, "Estimated energy"),
-            sensor.sensor_schema(unit_of_measurement=UNIT_KILOWATT_HOURS, accuracy_decimals=3,
-                                 device_class=DEVICE_CLASS_ENERGY, state_class=STATE_CLASS_TOTAL_INCREASING),
-        ),
+        **{
+            cv.Optional(key): entity_key(
+                Reg(0, name),
+                sensor.sensor_schema(unit_of_measurement=UNIT_KILOWATT_HOURS, accuracy_decimals=3,
+                                     device_class=DEVICE_CLASS_ENERGY, state_class=STATE_CLASS_TOTAL_INCREASING),
+            )
+            for key, (_, name) in _ENERGY.items()
+        },
         cv.Optional(CONF_POWER_MODEL): cv.Schema(
             {
                 **{cv.Optional(k): v for k, (_, v) in _POWER_MODEL.items()},
@@ -72,13 +78,14 @@ async def to_code(config):
             var = cg.new_Pvariable(conf[CONF_ID], reg.address, VALUE_TYPES[reg.value_type], reg.scale)
             await sensor.register_sensor(var, conf)
             cg.add(hub.add_item(var))
-    if CONF_ESTIMATED_POWER in config or CONF_ESTIMATED_ENERGY in config:
+    if CONF_ESTIMATED_POWER in config or any(key in config for key in _ENERGY):
         power = cg.new_Pvariable(config[CONF_POWER_ID], hub)
         await cg.register_component(power, {})
         if CONF_ESTIMATED_POWER in config:
             cg.add(power.set_power_sensor(await sensor.new_sensor(config[CONF_ESTIMATED_POWER])))
-        if CONF_ESTIMATED_ENERGY in config:
-            cg.add(power.set_energy_sensor(await sensor.new_sensor(config[CONF_ESTIMATED_ENERGY])))
+        for key, (index, _) in _ENERGY.items():
+            if key in config:
+                cg.add(power.set_energy_sensor(index, await sensor.new_sensor(config[key])))
         for key, value in config.get(CONF_POWER_MODEL, {}).items():
             if key == CONF_VOLTAGE:
                 cg.add(power.set_voltage_sensor(await cg.get_variable(value)))
