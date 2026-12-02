@@ -27,6 +27,7 @@ CONF_POWER_ID = "power_id"
 CONF_ESTIMATED_POWER = "estimated_power"
 CONF_ESTIMATED_ENERGY = "estimated_energy"
 CONF_POWER_MODEL = "power_model"
+CONF_VOLTAGE = "voltage"
 # power_model key -> setter. Every value is optional; the defaults come from the model table in power_model.h.
 _POWER_MODEL = {
     "base_power": ("set_base_power", cv.All(_WATT, cv.Range(min=0, max=100))),
@@ -53,7 +54,12 @@ CONFIG_SCHEMA = SYSTEMAIR_CLIENT_SCHEMA.extend(
             sensor.sensor_schema(unit_of_measurement=UNIT_KILOWATT_HOURS, accuracy_decimals=3,
                                  device_class=DEVICE_CLASS_ENERGY, state_class=STATE_CLASS_TOTAL_INCREASING),
         ),
-        cv.Optional(CONF_POWER_MODEL): cv.Schema({cv.Optional(k): v for k, (_, v) in _POWER_MODEL.items()}),
+        cv.Optional(CONF_POWER_MODEL): cv.Schema(
+            {
+                **{cv.Optional(k): v for k, (_, v) in _POWER_MODEL.items()},
+                cv.Optional(CONF_VOLTAGE): cv.use_id(sensor.Sensor),
+            }
+        ),
     }
 )
 
@@ -74,4 +80,7 @@ async def to_code(config):
         if CONF_ESTIMATED_ENERGY in config:
             cg.add(power.set_energy_sensor(await sensor.new_sensor(config[CONF_ESTIMATED_ENERGY])))
         for key, value in config.get(CONF_POWER_MODEL, {}).items():
-            cg.add(getattr(power, _POWER_MODEL[key][0])(value))
+            if key == CONF_VOLTAGE:
+                cg.add(power.set_voltage_sensor(await cg.get_variable(value)))
+            else:
+                cg.add(getattr(power, _POWER_MODEL[key][0])(value))

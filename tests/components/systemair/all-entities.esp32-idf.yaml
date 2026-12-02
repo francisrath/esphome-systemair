@@ -36,12 +36,16 @@ text_sensor:
     modbus_status:
 
 sensor:
+  - platform: template
+    id: test_voltage
+    lambda: return 235.0f;
   - platform: systemair
     estimated_power:
     estimated_energy:
     power_model:
       heater_power: 1000 W
       heater_duty_scale: 1.2
+      voltage: test_voltage
     outdoor_air_temperature:
     supply_air_temperature:
     room_air_temperature:

@@ -67,6 +67,13 @@ int main() {
   const PowerModel &m = find_power_model("SAVE VSR 500");
   assert(m.heater_scale == 1.2f);
 
+  // Heater power follows the voltage squared; unknown or implausible voltages keep the rating.
+  assert(std::fabs(heater_at_voltage(1670, 235.4f) - 1749.4f) < 1);
+  assert(heater_at_voltage(1670, 230) == 1670);
+  assert(heater_at_voltage(1670, NAN) == 1670);
+  assert(heater_at_voltage(1670, 0) == 1670);
+  assert(heater_at_voltage(1670, 400) == 1670);
+
   // Without a rated speed: from output %, capped at the rated power.
   assert(within(13 + 2 * fan_power(169, 0, 0, 44), 61, 5));
   assert(fan_power(169, 0, 0, 100) == 169);

@@ -52,6 +52,14 @@ sensor:
     extract_fan_speed:
     heat_exchanger_output:
     filter_remaining:
+    estimated_power:
+    estimated_energy:
+    # Optional: mains voltage from a meter in Home Assistant (see below) makes the heater estimate follow it.
+    # power_model:
+    #   voltage: mains_voltage
+  # - platform: homeassistant
+  #   id: mains_voltage
+  #   entity_id: sensor.voltage_phase1_my_home  # for example a Tibber Pulse
 
 binary_sensor:
   - platform: systemair

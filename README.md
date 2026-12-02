@@ -243,7 +243,7 @@ P = base + fan power × ((supply rpm / rated rpm)³ + (extract rpm / rated rpm)�
 
 Fan power follows the cube of the fan speed. On a VSR 500 with a plug-in power meter this was within 2.5 % from 2100 to 4080 rpm (61 W at Low, 186 W at High, 348 W at Refresh). It covers the fans, the controller with one panel and the ESP board, and the electric after-heater. It leaves out the heat-exchanger motor (a few watts) and anything outside the unit, such as a duct preheater.
 
-The heater switches its full power on at the start of each minute of the unit's clock, for 0.6 s per % of the triac output at that moment. So the estimate reads the triac output at the start of each minute (the clock's seconds are polled too) and uses that value % for the minute. The triac output dips after each pulse as the heated air reaches the sensor, so its average understates the on-time; if the unit's clock can't be read, the estimate uses the average times `heater_duty_scale` (1.2, measured on a VSR 500), capped at full power. With the default 15 s poll the value is read up to 15 s after the pulse start; a shorter `update_interval` reads it closer. The power sensor shows the average, not the pulses: the aim is a correct average over a minute or more, and so correct energy, not the power from second to second. The heater is resistive, so ±2 % mains voltage gives about ±4 % heater power.
+The heater switches its full power on at the start of each minute of the unit's clock, for 0.6 s per % of the triac output at that moment. So the estimate reads the triac output at the start of each minute (the clock's seconds are polled too) and uses that value % for the minute. The triac output dips after each pulse as the heated air reaches the sensor, so its average understates the on-time; if the unit's clock can't be read, the estimate uses the average times `heater_duty_scale` (1.2, measured on a VSR 500), capped at full power. With the default 15 s poll the value is read up to 15 s after the pulse start; a shorter `update_interval` reads it closer. The power sensor shows the average, not the pulses: the aim is a correct average over a minute or more, and so correct energy, not the power from second to second. The heater is resistive and rated at 230 V, so ±2 % mains voltage gives about ±4 % heater power. On a VSR 500 at 235 V the heater drew about 1750 W, not 1670 W. If a voltage sensor is available, set it as `voltage` and the heater power follows it (see below).
 
 `estimated_energy` adds the power up on the ESP at every poll and keeps the total in flash, so it survives restarts and doesn't depend on how often Home Assistant gets updates. It's a `total_increasing` sensor, ready for the Energy dashboard. Time when the unit doesn't answer isn't counted.
 
@@ -276,7 +276,24 @@ sensor:
       fan_rated_rpm: 4020
       heater_power: 1000 W    # 0 for no electric heater
       heater_duty_scale: 1.2  # heater on-time / average triac output %, when the unit clock is not available
+      voltage: mains_voltage  # a voltage sensor; the heater power is scaled from 230 V
 ```
+
+The unit doesn't measure mains voltage, but a meter elsewhere often does, and Home Assistant can pass it on. A Tibber Pulse, for example, gives a voltage per phase, as do many solar inverters and smart plugs:
+
+```yaml
+sensor:
+  - platform: homeassistant
+    id: mains_voltage
+    entity_id: sensor.voltage_phase1_my_home  # your meter's voltage sensor
+  - platform: systemair
+    estimated_power:
+    estimated_energy:
+    power_model:
+      voltage: mains_voltage
+```
+
+Use the voltage across the unit's supply: phase to neutral on a TN grid (230 V), and the line-to-line voltage of its two phases on an IT grid (common in Norway), which is also about 230 V. Any phase is close enough if you don't know which one. While the voltage is unavailable, or outside 180–260 V, the heater counts at its rated power.
 
 To calibrate with a power meter, run the fans at a steady level with the heater off and adjust `fan_rated_rpm` until the estimate matches. The log shows the values in use and where each came from. Measurements from other models are welcome: the model name, both fan speeds and the measured power.
 

@@ -142,6 +142,14 @@ inline float fan_power(float fan_w, float rated_rpm, float rpm, float output_pct
   return fan_w * std::min(1.0f, 1.59f * o * o * o);
 }
 
+/// Heater power at a mains voltage: the heater is resistive, rated at 230 V. A voltage outside 180-260 V (or NAN,
+/// unknown) is ignored.
+inline float heater_at_voltage(float heater_w, float volts) {
+  if (!(volts >= 180 && volts <= 260))
+    return heater_w;
+  return heater_w * (volts / 230) * (volts / 230);
+}
+
 /// Average heater power at a triac output %, capped at full power.
 inline float heater_power(float heater_w, float heater_pct, float scale = HEATER_DUTY_SCALE) {
   return heater_w * std::min(1.0f, scale * std::clamp(heater_pct, 0.0f, 100.0f) / 100);

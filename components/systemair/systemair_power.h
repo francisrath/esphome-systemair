@@ -30,6 +30,7 @@ class SystemairPower : public Component {
   void set_fan_rated_rpm(float rpm) { this->rpm_override_ = rpm; }
   void set_heater_power(float w) { this->heater_override_ = w; }
   void set_heater_duty_scale(float scale) { this->scale_override_ = scale; }
+  void set_voltage_sensor(sensor::Sensor *sensor) { this->voltage_ = sensor; }
   float get_setup_priority() const override { return setup_priority::DATA; }
 
   void setup() override {
@@ -61,12 +62,14 @@ class SystemairPower : public Component {
                   "  Fan rated power: %.0f W per fan (%s)\n"
                   "  Fan rated speed: %u / %u rpm (%s)\n"
                   "  Heater power: %.0f W (%s)\n"
-                  "  Heater on-time: %s",
+                  "  Heater on-time: %s\n"
+                  "  Mains voltage: %s",
                   this->model_.c_str(), this->row_->family, this->row_->size, this->row_->variant ? " " : "",
                   this->row_->variant ? this->row_->variant : "", this->row_->source, this->base_w_(),
                   source(this->base_override_), this->fan_w_(), source(this->fan_override_),
                   (unsigned) this->rated_rpm_(0), (unsigned) this->rated_rpm_(1), this->rpm_source_(),
-                  this->heater_w_(), this->heater_source_(), this->duty_source_().c_str());
+                  this->heater_w_(), this->heater_source_(), this->duty_source_().c_str(),
+                  this->voltage_ == nullptr ? "230 V (heater as rated)" : "from sensor, heater scaled from 230 V");
   }
 
  protected:
@@ -161,10 +164,12 @@ class SystemairPower : public Component {
       return;
     }
     this->calibrate_(now);
+    const float heater_w =
+        heater_at_voltage(this->heater_w_(), this->voltage_ == nullptr ? NAN : this->voltage_->get_state());
     // With the unit's clock the on-time is known from the triac output at the pulse start; without it, scale the average.
     float w = this->base_w_() +
-              (this->clock_() ? heater_power(this->heater_w_(), this->cycle_.update(now, this->in_[6], this->in_[4]), 1)
-                              : heater_power(this->heater_w_(), this->in_[4], this->heater_scale_()));
+              (this->clock_() ? heater_power(heater_w, this->cycle_.update(now, this->in_[6], this->in_[4]), 1)
+                              : heater_power(heater_w, this->in_[4], this->heater_scale_()));
     for (int fan = 0; fan < 2; fan++)
       w += fan_power(this->fan_w_(), this->rated_rpm_(fan), this->in_[fan], this->in_[2 + fan]);
     // Each interval counts at the power found at its start; the values only change at polls.
@@ -202,6 +207,7 @@ class SystemairPower : public Component {
   std::string model_;
   std::array<int32_t, 7> in_{-1, -1, -1, -1, -1, -1, -1};
   HeaterCycle cycle_;
+  sensor::Sensor *voltage_{nullptr};
   std::array<uint16_t, 2> calibrated_rpm_{0, 0};
   std::array<uint32_t, 2> full_since_{0, 0};
   ESPPreferenceObject rpm_pref_, energy_pref_;
