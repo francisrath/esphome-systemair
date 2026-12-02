@@ -51,6 +51,13 @@ int main() {
   assert(std::fabs(heater_power(1670, 20) - 1670 * 0.24f) < 0.1f);
   assert(heater_power(1670, 90) == 1670);
   assert(heater_power(1670, 20, 1) == 334);
+  // The stage draws 15 W while active, and for 120 s after the output drops to 0; nothing without a heater.
+  assert(heater_power(1670, 20, 1, 15, 0, 120) == 334 + 15);
+  assert(heater_power(1670, 0, 1.2f, 15, 119000, 120) == 15);
+  assert(heater_power(1670, 0, 1.2f, 15, 120000, 120) == 0);
+  assert(heater_power(0, 20, 1.2f, 15, 0, 120) == 0);
+  const PowerModel &m = find_power_model("SAVE VSR 500");
+  assert(m.heater_scale == 1.2f && m.heater_active_w == 15 && m.heater_hold_s == 120);
 
   // Without a rated speed: from output %, capped at the rated power.
   assert(within(13 + 2 * fan_power(169, 0, 0, 44), 61, 5));

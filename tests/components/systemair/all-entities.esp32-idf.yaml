@@ -41,6 +41,9 @@ sensor:
     estimated_energy:
     power_model:
       heater_power: 1000 W
+      heater_duty_scale: 1.2
+      heater_active_power: 15 W
+      heater_hold: 2min
     outdoor_air_temperature:
     supply_air_temperature:
     room_air_temperature:
