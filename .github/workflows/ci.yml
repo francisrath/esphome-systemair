@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "0 6 * * 1" # weekly: catches a new ESPHome release breaking the build
+  workflow_dispatch:
+
+jobs:
+  host-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Host tests
+        run: |
+          for t in tests/*.cpp; do
+            echo "== $t"
+            c++ -std=c++17 -Wall -I components "$t" -o "$RUNNER_TEMP/test" && "$RUNNER_TEMP/test"
+          done
+
+  compile:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        config: [hub-only, all-entities]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      # ponytail: no cache, so each run downloads ESP-IDF (a few minutes); add actions/cache if runs get slow.
+      - run: pip install esphome
+      - run: esphome compile tests/components/systemair/${{ matrix.config }}.esp32-idf.yaml
