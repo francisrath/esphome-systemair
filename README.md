@@ -249,35 +249,44 @@ The heater switches its full power on at the start of each minute of the unit's 
 
 `estimated_energy` adds the power up on the ESP at every poll and keeps the total in flash, so it survives restarts and doesn't depend on how often Home Assistant gets updates. It's a `total_increasing` sensor, ready for the Energy dashboard. Time when the unit doesn't answer isn't counted. Most setups only need `estimated_energy`. If you want to see the split, for example as individual devices on the Energy dashboard, `estimated_heater_energy` counts the after-heater and `estimated_fan_energy` the fans plus the base; together they make up `estimated_energy` (from the moment they are added).
 
-How close it gets, on a VSR 500 next to a plug-in power meter, 15 hours of ordinary use, including a short spell in fireplace mode:
+How close it gets, on a VSR 500 next to a plug-in power meter, a full day of ordinary use, including a short spell in fireplace mode:
 
-![Hourly average power: the plug meter and both estimates follow each other closely. Over 15 hours the voltage-scaled estimate is 2.2 % high and the 230 V estimate 1.0 % low.](docs/power-estimate-vs-plug.svg)
+![Hourly average power: the plug meter and both estimates follow each other closely. Over 24 hours the voltage-scaled estimate is 1.9 % high and the 230 V estimate 1.1 % low.](docs/power-estimate-vs-plug.svg)
 
-| | Energy, 15 h | vs the meter |
+| | Energy, 24 h | vs the meter |
 |---|---|---|
-| Plug-in meter | 2.600 kWh | |
-| Estimate, heater scaled to the mains voltage | 2.658 kWh | +2.2 % |
-| Estimate, heater at its 230 V rating | 2.573 kWh | −1.0 % |
+| Plug-in meter | 3.768 kWh | |
+| Estimate, heater scaled to the mains voltage | 3.840 kWh | +1.9 % |
+| Estimate, heater at its 230 V rating | 3.727 kWh | −1.1 % |
 
 <details><summary>Hourly averages, W (2–3 Dec 2026, local time)</summary>
 
 | Hour | Meter | Voltage-scaled | At 230 V | Mains voltage |
 |---|---|---|---|---|
-| 17:00 | 293 | 306 | 295 | 236 V |
-| 18:00 | 152 | 158 | 153 | 237 V |
-| 19:00 | 153 | 154 | 149 | 237 V |
+| 17:00 | 289 | 306 | 295 | 236 V |
+| 18:00 | 158 | 158 | 152 | 237 V |
+| 19:00 | 151 | 154 | 149 | 237 V |
 | 20:00 | 158 | 162 | 156 | 238 V |
-| 21:00 | 154 | 159 | 153 | 237 V |
-| 22:00 | 180 | 185 | 180 | 238 V |
-| 23:00 | 193 | 192 | 187 | 236 V |
+| 21:00 | 153 | 159 | 153 | 237 V |
+| 22:00 | 182 | 185 | 180 | 238 V |
+| 23:00 | 195 | 192 | 187 | 236 V |
 | 00:00 | 154 | 156 | 152 | 236 V |
-| 01:00 | 152 | 158 | 154 | 236 V |
+| 01:00 | 154 | 159 | 154 | 236 V |
 | 02:00 | 152 | 155 | 150 | 237 V |
 | 03:00 | 151 | 150 | 145 | 238 V |
-| 04:00 | 155 | 159 | 153 | 238 V |
+| 04:00 | 158 | 159 | 153 | 238 V |
 | 05:00 | 159 | 161 | 156 | 236 V |
-| 06:00 | 160 | 164 | 160 | 234 V |
-| 07:00 | 233 | 238 | 231 | 234 V |
+| 06:00 | 161 | 164 | 160 | 234 V |
+| 07:00 | 234 | 238 | 232 | 234 V |
+| 08:00 | 149 | 152 | 148 | 236 V |
+| 09:00 | 137 | 143 | 138 | 237 V |
+| 10:00 | 136 | 139 | 134 | 238 V |
+| 11:00 | 131 | 136 | 131 | 238 V |
+| 12:00 | 118 | 121 | 117 | 237 V |
+| 13:00 | 112 | 115 | 113 | 234 V |
+| 14:00 | 152 | 152 | 150 | 232 V |
+| 15:00 | 132 | 130 | 129 | 232 V |
+| 16:00 | 92 | 94 | 94 | 231 V |
 
 </details>
 
