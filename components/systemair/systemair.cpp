@@ -21,7 +21,6 @@ static constexpr uint32_t EVENT_TIMEOUT_MS = 3000;      // guard against a reque
 static constexpr uint8_t CHECK_TRIES = 2;
 static constexpr size_t MAX_QUEUE = 32;
 static constexpr uint32_t MAX_GAP = 32;  // unused registers a read may span to join two ranges
-static constexpr uint8_t OFFLINE_AFTER = 5;  // consecutive failed requests before the unit counts as offline
 
 // With a control panel the bus carries hundreds of packets a second; without one the unit only polls free addresses,
 // as rarely as about every 10 s. One valid packet decides it, since the external port is silent until spoken to.
@@ -478,6 +477,7 @@ void Systemair::on_read_(uint16_t start, const uint16_t *registers, uint16_t cou
       for (uint16_t i = 0; i < count && (registers[i] & 0xFF) != 0; i++)
         model += char(registers[i] & 0xFF);
       ESP_LOGI(TAG, "Unit: %s", model.c_str());
+      this->model_ = model;
 #ifdef USE_TEXT_SENSOR
       if (this->model_text_sensor_ != nullptr)
         this->model_text_sensor_->publish_state(model);

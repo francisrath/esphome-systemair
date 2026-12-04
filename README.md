@@ -230,6 +230,117 @@ Register numbers are protocol addresses: Systemair's *SAVE Modbus variable list*
 | `triac_output` | Heater triac output | 2148 | % |
 | `filter_remaining` | Filter time remaining | 7004 | d |
 | `user_mode_remaining` | User mode time remaining | 1110 | s |
+| `estimated_power` | Estimated power | see below | W |
+| `estimated_energy` | Estimated energy | see below | kWh |
+| `estimated_heater_energy` | Estimated heater energy | see below | kWh |
+| `estimated_fan_energy` | Estimated fan energy | see below | kWh |
+
+#### Estimated power and energy
+
+The unit has no power meter, so `estimated_power` calculates the power from what it does read:
+
+```
+P = base + fan power × ((supply rpm / rated rpm)³ + (extract rpm / rated rpm)³) + heater power × heater triac output %
+```
+
+Fan power follows the cube of the fan speed. On a VSR 500 with a plug-in power meter this was within 2.5 % from 2100 to 4080 rpm (61 W at Low, 186 W at High, 348 W at Refresh). It covers the fans, the controller with one panel and the ESP board, and the electric after-heater. It leaves out the heat-exchanger motor (a few watts) and anything outside the unit, such as a duct preheater.
+
+The heater switches its full power on at the start of each minute of the unit's clock, for 0.6 s per % of the triac output at that moment. So the estimate reads the triac output at the start of each minute (the clock's seconds are polled too) and uses that value % for the minute. The triac output dips after each pulse as the heated air reaches the sensor, so its average understates the on-time; if the unit's clock can't be read, the estimate uses the average times `heater_duty_scale` (1.2, measured on a VSR 500), capped at full power. With the default 10 s poll the value is read up to 10 s after the pulse start; a shorter `update_interval` reads it closer. The power sensor shows the average, not the pulses: the aim is a correct average over a minute or more, and so correct energy, not the power from second to second. The heater is resistive and rated at 230 V, so ±2 % mains voltage gives about ±4 % heater power. On a VSR 500 at 235 V the heater drew about 1750 W, not 1670 W. If a voltage sensor is available, set it as `voltage` and the heater power follows it (see below).
+
+`estimated_energy` adds the power up on the ESP at every poll and keeps the total in flash, so it survives restarts and doesn't depend on how often Home Assistant gets updates. It's a `total_increasing` sensor, ready for the Energy dashboard. Time when the unit doesn't answer isn't counted. Most setups only need `estimated_energy`. If you want to see the split, for example as individual devices on the Energy dashboard, `estimated_heater_energy` counts the after-heater and `estimated_fan_energy` the fans plus the base; together they make up `estimated_energy` (from the moment they are added).
+
+How close it gets, on a VSR 500 next to a plug-in power meter, a full day of ordinary use, including a short spell in fireplace mode:
+
+![Hourly average power: the plug meter and both estimates follow each other closely. Over 24 hours the voltage-scaled estimate is 1.9 % high and the 230 V estimate 1.1 % low.](docs/power-estimate-vs-plug.svg)
+
+| | Energy, 24 h | vs the meter |
+|---|---|---|
+| Plug-in meter | 3.768 kWh | |
+| Estimate, heater scaled to the mains voltage | 3.840 kWh | +1.9 % |
+| Estimate, heater at its 230 V rating | 3.727 kWh | −1.1 % |
+
+<details><summary>Hourly averages, W (2–3 Dec 2026, local time)</summary>
+
+| Hour | Meter | Voltage-scaled | At 230 V | Mains voltage |
+|---|---|---|---|---|
+| 17:00 | 289 | 306 | 295 | 236 V |
+| 18:00 | 158 | 158 | 152 | 237 V |
+| 19:00 | 151 | 154 | 149 | 237 V |
+| 20:00 | 158 | 162 | 156 | 238 V |
+| 21:00 | 153 | 159 | 153 | 237 V |
+| 22:00 | 182 | 185 | 180 | 238 V |
+| 23:00 | 195 | 192 | 187 | 236 V |
+| 00:00 | 154 | 156 | 152 | 236 V |
+| 01:00 | 154 | 159 | 154 | 236 V |
+| 02:00 | 152 | 155 | 150 | 237 V |
+| 03:00 | 151 | 150 | 145 | 238 V |
+| 04:00 | 158 | 159 | 153 | 238 V |
+| 05:00 | 159 | 161 | 156 | 236 V |
+| 06:00 | 161 | 164 | 160 | 234 V |
+| 07:00 | 234 | 238 | 232 | 234 V |
+| 08:00 | 149 | 152 | 148 | 236 V |
+| 09:00 | 137 | 143 | 138 | 237 V |
+| 10:00 | 136 | 139 | 134 | 238 V |
+| 11:00 | 131 | 136 | 131 | 238 V |
+| 12:00 | 118 | 121 | 117 | 237 V |
+| 13:00 | 112 | 115 | 113 | 234 V |
+| 14:00 | 152 | 152 | 150 | 232 V |
+| 15:00 | 132 | 130 | 129 | 232 V |
+| 16:00 | 92 | 94 | 94 | 231 V |
+
+</details>
+
+Both are within a few percent. The 230 V line is calculated afterwards from the same data with the voltage scaling taken out. Here the voltage came from a solar inverter, not at the unit, which may be why scaling to it read a little high.
+
+The values come from the model name the unit reports:
+
+| Model | Fan power per fan | Heater | Source |
+|---|---|---|---|
+| VSR 500 | 169 W, rated speed 4020 rpm | 1670 W | measured |
+| VSR 200 / 400 / 700 | 81 / 169 / 170 W | 1000 / 1670 / 1670 W | data sheet |
+| VSR 150, 300 | 86, 83 W | 500, 1670 W | data sheets disagree (150), third party (300) |
+| VTR 100 / 150 / 250 / 275 / 350 / 500 / 700 | 35 / 86 / 81 / 81 / 169 / 170 / 169 W | 0 / 500 / 500 / 500 / 1670 / 1670 / 0 W | data sheet |
+| VTR 200, 300 | 86, 88 W | 500, 1670 W | third party |
+| VTC 200 / 300 / 500 / 500 E / 700 | 81 / 85 / 170 / 85 / 170 W | 0 W | data sheet |
+| VSC 100 / 200 / 300 | 27 / 83 / 115 W | 0 W | data sheet |
+
+The base is 13 W for every model. A heater of 0 W means the model has none as standard (a water coil, or an accessory). When the unit's heater type isn't Electrical, the heater counts as 0 W whatever the table says. An unknown model gets 13 W base, 100 W per fan and no heater, with a warning in the log; please report the model name it shows.
+
+Only the VSR 500 has a known rated speed. On other models the component notes the fan speed after 30 s at full output (Refresh, for example) and keeps it in flash. Until then it estimates fan power from the output %, which is less exact.
+
+Any value can be set in yaml, and wins over the table:
+
+```yaml
+sensor:
+  - platform: systemair
+    estimated_power:
+    estimated_energy:
+    power_model:
+      base_power: 15 W        # a touch panel or SAVE CONNECT adds 1-2 W each
+      fan_rated_power: 169 W  # per fan
+      fan_rated_rpm: 4020
+      heater_power: 1000 W    # 0 for no electric heater
+      heater_duty_scale: 1.2  # heater on-time / average triac output %, when the unit clock is not available
+      voltage: mains_voltage  # a voltage sensor; the heater power is scaled from 230 V
+```
+
+The unit doesn't measure mains voltage, but a meter elsewhere often does, and Home Assistant can pass it on. A Tibber Pulse, for example, gives a voltage per phase, as do many solar inverters and smart plugs:
+
+```yaml
+sensor:
+  - platform: homeassistant
+    id: mains_voltage
+    entity_id: sensor.voltage_phase1_my_home  # your meter's voltage sensor
+  - platform: systemair
+    estimated_power:
+    estimated_energy:
+    power_model:
+      voltage: mains_voltage
+```
+
+Use the voltage across the unit's supply: phase to neutral on a TN grid (230 V), and the line-to-line voltage of its two phases on an IT grid (common in Norway), which is also about 230 V. Any phase is close enough if you don't know which one. While the voltage is unavailable, or outside 180–260 V, the heater counts at its rated power.
+
+To calibrate with a power meter, run the fans at a steady level with the heater off and adjust `fan_rated_rpm` until the estimate matches. The log shows the values in use and where each came from. Measurements from other models are welcome: the model name, both fan speeds and the measured power.
 
 ### `binary_sensor`
 
