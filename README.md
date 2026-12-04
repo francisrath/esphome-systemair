@@ -92,7 +92,7 @@ sensor:
       name: Tilluft
 ```
 
-[`example.yaml`](example.yaml) is a complete config.
+[`example.yaml`](example.yaml) is a complete config; [`example.no.yaml`](example.no.yaml) is the same with Norwegian names.
 
 ## Hub: `systemair`
 

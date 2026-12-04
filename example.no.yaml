@@ -1,0 +1,90 @@
+# Systemair SAVE-aggregat på den eksterne Modbus-porten eller panelbussen, Waveshare ESP32-S3-RS485-CAN-kort.
+# Samme som example.yaml, med norske navn på entitetene.
+esphome:
+  name: ventilasjon
+  friendly_name: Ventilasjon
+
+esp32:
+  board: esp32-s3-devkitc-1
+  framework:
+    type: esp-idf
+
+logger:
+
+api:
+  encryption:
+    key: !secret api_key
+
+ota:
+  - platform: esphome
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+external_components:
+  - source: github://francisrath/esphome-systemair
+
+uart:
+  id: uart_bus
+  tx_pin: GPIO17
+  rx_pin: GPIO18
+  baud_rate: 115200
+  rx_buffer_size: 1024 # panelbussen har mye trafikk
+
+systemair:
+  uart_id: uart_bus
+  flow_control_pin: GPIO21 # DE/RE-pinnen på RS-485-transceiveren
+  # port: auto (standard) velger panelbussen (RJ-kontaktene) eller den eksterne Modbus-porten ved å lytte ved oppstart.
+  # auto_configure: false # behold aggregatets Modbus-innstillinger (standard: sett dem til uart-en over)
+
+# Settpunkt, viftehastighet og brukermodus i ett termostatkort.
+# Home Assistant oversetter viftemodusene og Borte; de andre forhåndsvalgene vises på engelsk.
+climate:
+  - platform: systemair
+    name: Ventilasjon
+
+sensor:
+  - platform: systemair
+    outdoor_air_temperature: {name: Uteluft}
+    supply_air_temperature: {name: Tilluft}
+    extract_air_temperature: {name: Avtrekk}
+    humidity: {name: Fuktighet}
+    supply_fan_speed: {name: Tilluftsvifte}
+    extract_fan_speed: {name: Avtrekksvifte}
+    heat_exchanger_output: {name: Varmegjenvinner}
+    filter_remaining: {name: Filter gjenstående}
+    estimated_power: {name: Estimert effekt}
+    estimated_energy: {name: Estimert energi}
+    # Valgfritt: nettspenning fra en måler i Home Assistant (se under) gjør at ettervarme-estimatet følger den.
+    # power_model:
+    #   voltage: nettspenning
+  # - platform: homeassistant
+  #   id: nettspenning
+  #   entity_id: sensor.voltage_phase1_mitt_hjem  # for eksempel en Tibber Pulse
+
+binary_sensor:
+  - platform: systemair
+    alarm_a: {name: Alarm A}
+    alarm_b: {name: Alarm B}
+    alarm_c: {name: Alarm C}
+    filter_warning: {name: Filtervarsel}
+
+# Brukermodus og luftmengde med norske valg, i samme rekkefølge som de engelske.
+select:
+  - platform: systemair
+    user_mode:
+      name: Brukermodus
+      options: [Auto, Manuell, Travelt, Refresh, Peis, Borte, Ferie]
+    fan_level:
+      name: Luftmengde
+      options: [Av, Lav, Normal, Høy]
+
+switch:
+  - platform: systemair
+    eco_mode: {name: ECO-modus}
+
+text_sensor:
+  - platform: systemair
+    model: {name: Modell}
+    modbus_status: {name: Modbus-status}
