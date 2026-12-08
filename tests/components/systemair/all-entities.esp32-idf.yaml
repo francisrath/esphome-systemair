@@ -70,6 +70,8 @@ sensor:
     heat_exchanger_output:
     heater_demand:
     heat_exchanger_demand:
+    heat_exchanger_limit:
+    temperature_demand:
     triac_output:
     filter_remaining:
     user_mode_remaining:

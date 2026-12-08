@@ -69,6 +69,8 @@ SENSORS: dict[str, Reg] = {
     "heat_exchanger_output": _pct(14102, "Heat exchanger output", icon="mdi:sync"),
     "heater_demand": _pct(2113, "Heater demand", category=DIAG, icon="mdi:radiator"),
     "heat_exchanger_demand": _pct(2140, "Heat exchanger demand", category=DIAG, icon="mdi:sync"),
+    "heat_exchanger_limit": _pct(2147, "Heat exchanger limit", category=DIAG, icon="mdi:sync"),
+    "temperature_demand": _pct(2055, "Temperature demand", category=DIAG, icon="mdi:thermometer"),
     "triac_output": _pct(2148, "Heater triac output", category=DIAG, icon="mdi:radiator"),
     # Timers
     "filter_remaining": Reg(7004, "Filter time remaining", "U_DWORD_R", scale=SECONDS_TO_DAYS, unit="d",

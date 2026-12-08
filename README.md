@@ -227,6 +227,8 @@ Register numbers are protocol addresses: Systemair's *SAVE Modbus variable list*
 | `heat_exchanger_output` | Heat exchanger output | 14102 | % |
 | `heater_demand` | Heater demand | 2113 | % |
 | `heat_exchanger_demand` | Heat exchanger demand | 2140 | % |
+| `heat_exchanger_limit` | Heat exchanger limit | 2147 | % |
+| `temperature_demand` | Temperature demand | 2055 | % |
 | `triac_output` | Heater triac output | 2148 | % |
 | `filter_remaining` | Filter time remaining | 7004 | d |
 | `user_mode_remaining` | User mode time remaining | 1110 | s |
@@ -234,6 +236,12 @@ Register numbers are protocol addresses: Systemair's *SAVE Modbus variable list*
 | `estimated_energy` | Estimated energy | see below | kWh |
 | `estimated_heater_energy` | Estimated heater energy | see below | kWh |
 | `estimated_fan_energy` | Estimated fan energy | see below | kWh |
+
+#### Heating and heat recovery
+
+One temperature controller sets `temperature_demand`, 0–100 %. Each actuator maps a band of it to 0–100 % output: the heat exchanger from `heat_exchanger_output_at_0` to `_at_100` (2130/2131), the heater from `heater_output_at_0` to `_at_100` (2110/2111). On a VSR 500 these are 25–60 % and 65–100 %, so the heater starts only after the exchanger's demand is full.
+
+`heat_exchanger_demand` is what the controller asks of a rotary exchanger; `heat_exchanger_output` is the lower of that and `heat_exchanger_limit`. With `humidity_transfer_control` on, the limit falls with outdoor temperature (on a VSR 500: 100 % above about 12 °C, 67 % at 2 °C, about 46 % at −10 °C), so the heater can run while the exchanger is below 100 %. That is by design, not a fault.
 
 #### Estimated power and energy
 
